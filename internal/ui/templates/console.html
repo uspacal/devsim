@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IAM_sim — Local Simulator</title>
+  <link rel="stylesheet" href="/ui/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="brand-mark"><span class="brand-dot"></span>IAM_sim</span>
+      <span class="badge" id="active-scenario-pill">Loading...</span>
+    </div>
+
+    <nav class="nav-tabs" role="tablist" aria-label="Main views">
+      {{if .SimMode}}
+      <button class="nav-tab active" data-tab="mailboxes" role="tab">
+        Mailboxes <span class="badge count" id="nav-unread-badge" style="display:none;">0</span>
+      </button>
+      <button class="nav-tab" data-tab="portal" role="tab">Customer Portal</button>
+      <button class="nav-tab" data-tab="identity" role="tab">Identity &amp; Employees</button>
+      {{else}}
+      <button class="nav-tab active" data-tab="identity" role="tab">Identity &amp; Employees</button>
+      {{end}}
+    </nav>
+
+    <div class="topbar-right">
+      {{if .SimMode}}
+      <button id="relay-status-pill" class="status-pill" title="Click to re-check Relay API connection">
+        <span class="status-dot"></span>
+        <span id="relay-status-text">Checking Relay…</span>
+      </button>
+      {{end}}
+      <button id="btn-open-inspector" class="sm ghost">Developer Inspector</button>
+    </div>
+  </header>
+
+  <!-- Tab 1: Mailboxes (Default Home in Sim Mode) -->
+  {{if .SimMode}}
+  <section id="tab-mailboxes" class="panel active">
+    <div class="mail-shell">
+      <aside class="mail-rail">
+        <button id="btn-compose-mail" class="primary" style="width:100%;">+ Compose Email</button>
+
+        <div>
+          <div class="rail-section-title">Customer Mailboxes</div>
+          <div id="rail-customers"></div>
+        </div>
+
+        <div>
+          <div class="rail-section-title">Support Mailboxes</div>
+          <div id="rail-support"></div>
+        </div>
+
+        <div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--border);">
+          <button id="btn-add-mailbox" class="sm ghost" style="width:100%;justify-content:flex-start;">+ Add Mailbox</button>
+        </div>
+      </aside>
+
+      <div class="mail-list-pane">
+        <div class="mail-list-header">
+          <div class="row" style="justify-content:space-between;flex-wrap:nowrap;">
+            <div style="min-width:0;">
+              <div id="mail-current-name" style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Mailbox</div>
+              <div id="mail-current-addr" class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+            </div>
+            <button id="btn-refresh-mail" class="sm ghost" title="Refresh messages">↻</button>
+          </div>
+          <div class="row" style="justify-content:space-between;">
+            <div class="folder-toggle">
+              <button class="folder-btn active" data-folder="inbox">Inbox</button>
+              <button class="folder-btn" data-folder="sent">Sent</button>
+            </div>
+            <span id="mail-count-label" class="muted small"></span>
+          </div>
+        </div>
+        <div id="mail-list" class="mail-list"></div>
+      </div>
+
+      <article id="mail-reader" class="mail-reader">
+        <div class="empty-state" style="height:100%;">
+          <strong style="color:var(--text);">Select an email to read</strong>
+          <span>Emails sent by Relay or composed here will appear in real time.</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Tab 2: Customer Portal -->
+  <section id="tab-portal" class="panel">
+    <div class="page-wrap">
+      <div class="page-header">
+        <div>
+          <h1>Customer Support Portal</h1>
+          <p class="muted" style="margin:2px 0 0;">Submit a ticket as an external customer directly into Relay's intake API.</p>
+        </div>
+      </div>
+
+      <div class="portal-grid">
+        <div class="card">
+          <h2>Open a Support Ticket</h2>
+          <form id="portal-ticket-form">
+            <label>Customer Account
+              <select id="portal-customer-select"></select>
+            </label>
+
+            <div id="portal-custom-customer" class="form-grid" style="display:none;">
+              <label>Customer Name
+                <input id="portal-custom-name" placeholder="Clara Weber">
+              </label>
+              <label>Customer Email
+                <input id="portal-custom-email" type="email" placeholder="clara@example.com">
+              </label>
+            </div>
+
+            <div class="form-grid">
+              <label>Queue
+                <input id="portal-queue" list="portal-queue-options" value="general" required>
+                <datalist id="portal-queue-options">
+                  <option value="general"></option>
+                  <option value="it"></option>
+                  <option value="billing"></option>
+                  <option value="support"></option>
+                </datalist>
+              </label>
+              <label>Priority
+                <select id="portal-priority">
+                  <option value="low">Low</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </label>
+            </div>
+
+            <label>Subject
+              <input id="portal-title" placeholder="Cannot connect to VPN" required>
+            </label>
+
+            <label>Message (Markdown supported)
+              <textarea id="portal-description" placeholder="Describe the issue..." rows="5"></textarea>
+            </label>
+
+            <label>Tags (optional, comma-separated)
+              <input id="portal-tags" placeholder="vpn, wifi">
+            </label>
+
+            <div class="row" style="justify-content:flex-end;">
+              <button type="submit" id="btn-portal-submit" class="primary">Create Ticket</button>
+            </div>
+          </form>
+
+          <div id="portal-result" style="display:none;"></div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+            <h2 style="margin:0;">Recent Submitted Tickets</h2>
+            <button id="btn-refresh-portal" class="xs ghost">Refresh</button>
+          </div>
+          <div id="portal-recent-list">
+            <p class="muted">No tickets submitted yet.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  {{end}}
+
+  <!-- Tab 3: Identity & Employees -->
+  <section id="tab-identity" class="panel {{if not .SimMode}}active{{end}}">
+    <div class="page-wrap">
+      <div class="page-header">
+        <div>
+          <h1>Identity &amp; Employees</h1>
+          <p class="muted" style="margin:2px 0 0;">Manage employees who sign in to Relay via one-click OIDC login.</p>
+        </div>
+        <div class="row">
+          <select id="dir-tenant-select" aria-label="Active Tenant" style="width:auto;"></select>
+          <button id="btn-new-user" class="primary">+ Add Employee</button>
+          <button id="btn-quick-pkce" class="sm">Test OIDC Login</button>
+        </div>
+      </div>
+
+      <div id="employees-grid" class="employee-grid" style="margin-bottom:24px;"></div>
+
+      <details class="subtle" id="advanced-iam-details">
+        <summary>Manage Tenants, Roles, Groups, Policies &amp; OAuth Clients</summary>
+
+        <div class="card" style="margin-top:12px;">
+          <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+            <h3 style="margin:0;">Tenants</h3>
+            <button id="btn-new-tenant" class="sm primary">+ New Tenant</button>
+          </div>
+          <div id="dir-tenants"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+              <h3 style="margin:0;">Roles</h3>
+              <button id="btn-new-role" class="sm primary">+ New Role</button>
+            </div>
+            <div id="dir-roles"></div>
+
+            <div class="row" style="justify-content:space-between;margin:16px 0 10px;">
+              <h3 style="margin:0;">Groups</h3>
+              <button id="btn-new-group" class="sm primary">+ New Group</button>
+            </div>
+            <div id="dir-groups"></div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+              <h3 style="margin:0;">Policies</h3>
+              <button id="btn-new-policy" class="sm primary">+ New Policy</button>
+            </div>
+            <div id="dir-policies"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+            <h3 style="margin:0;">OAuth Clients &amp; Service Accounts</h3>
+            <button id="btn-new-client" class="sm primary">+ New Client</button>
+          </div>
+          <div id="dir-clients"></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- Developer Inspector Drawer (Hidden by Default) -->
+  <div id="inspector-backdrop" class="drawer-backdrop"></div>
+  <aside id="inspector-drawer" class="drawer" aria-label="Developer Inspector">
+    <div class="drawer-header">
+      <div>
+        <strong style="font-size:15px;">Developer Inspector</strong>
+        <div class="muted small mono">{{.Issuer}} · Relay {{.RelayURL}}</div>
+      </div>
+      <button id="btn-close-inspector" class="sm ghost" aria-label="Close Inspector">✕</button>
+    </div>
+
+    <div class="drawer-tabs">
+      <button class="drawer-tab active" data-dtab="env">Scenario &amp; OIDC</button>
+      <button class="drawer-tab" data-dtab="tokens">Tokens</button>
+      <button class="drawer-tab" data-dtab="policy">Policy Debugger</button>
+      <button class="drawer-tab" data-dtab="audit">Audit Log</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Drawer Pane 1: Scenario & OIDC -->
+      <div id="dtab-env" class="drawer-pane active">
+        {{if .SimMode}}
+        <div class="card">
+          <h3>Active Scenario</h3>
+          <div class="row" style="margin-bottom:10px;">
+            <select id="scenario-select" aria-label="Select Scenario" style="flex:1;"></select>
+            <button id="btn-switch-scenario" class="sm">Load</button>
+          </div>
+          <div class="row">
+            <button id="btn-save-scenario" class="sm primary">Save to File</button>
+            <button id="btn-reset-scenario" class="sm danger">Reset All State</button>
+            <button id="btn-rotate-key" class="sm">Rotate JWKS Key</button>
+          </div>
+        </div>
+        {{end}}
+
+        <div class="card">
+          <h3>OIDC &amp; Simulator Endpoints</h3>
+          <div class="row" style="margin-bottom:12px;">
+            <a href="/.well-known/openid-configuration" target="_blank" class="btn sm">OIDC Discovery</a>
+            <a href="/.well-known/jwks.json" target="_blank" class="btn sm">JWKS Public Keys</a>
+            <a href="/api/v1/health" target="_blank" class="btn sm">Health JSON</a>
+          </div>
+          <div class="muted small mono">
+            Issuer: {{.Issuer}}<br>
+            Employee Directory: GET {{.Issuer}}/api/v1/users (Bearer)<br>
+            Outbound Mail API: POST {{.Issuer}}/api/v1/mail/send (Bearer, scope mail:send)<br>
+            Relay Base URL: {{.RelayURL}}
+          </div>
+        </div>
+      </div>
+
+      <!-- Drawer Pane 2: Tokens -->
+      <div id="dtab-tokens" class="drawer-pane">
+        <div class="card">
+          <h3>Interactive PKCE &amp; Quick Token</h3>
+          <div class="form-grid">
+            <label>OAuth Client
+              <select id="oauth-client-select"></select>
+            </label>
+            <label>Scopes
+              <input id="oauth-scope-input" value="openid profile email offline_access">
+            </label>
+          </div>
+          <div class="row">
+            <button id="btn-start-pkce" class="primary sm">Launch PKCE Login</button>
+            {{if .SimMode}}
+            <select id="quick-mint-user" style="width:auto;"></select>
+            <button id="btn-quick-mint" class="sm">Mint Dev Token</button>
+            {{end}}
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>JWT &amp; Refresh Token Inspector</h3>
+          <label>Token
+            <textarea id="inspect-token-input" class="code-input" placeholder="eyJhbGciOiJSUzI1NiIs..."></textarea>
+          </label>
+          <div class="row">
+            <button id="btn-inspect-token" class="primary sm">Inspect &amp; Verify</button>
+            <button id="btn-userinfo" class="sm">/oauth/userinfo</button>
+            <button id="btn-introspect" class="sm">/oauth/introspect</button>
+            <button id="btn-revoke" class="sm danger">Revoke</button>
+            <button id="btn-load-last-access" class="sm ghost">Last Access</button>
+            <button id="btn-load-last-refresh" class="sm ghost">Last Refresh</button>
+          </div>
+          <div id="inspect-output" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <h3>Client Credentials (M2M) Tester</h3>
+          <div class="form-grid">
+            <label>Client ID <input id="cc-client-id" value="sim-portal"></label>
+            <label>Client Secret <input id="cc-client-secret" value="sim-portal-secret"></label>
+            <label>Scope <input id="cc-scope" value="tickets:intake mail:inbound"></label>
+          </div>
+          <button id="btn-run-cc" class="sm primary">Request M2M Token</button>
+          <pre id="cc-output" style="display:none;"></pre>
+        </div>
+      </div>
+
+      <!-- Drawer Pane 3: Policy Debugger -->
+      <div id="dtab-policy" class="drawer-pane">
+        <div class="card">
+          <h3>Evaluate RBAC / ABAC Decision</h3>
+          <div class="form-grid">
+            <label>Tenant <select id="eval-tenant"></select></label>
+            <label>Subject Type
+              <select id="eval-subject-type">
+                <option value="user">user</option>
+                <option value="client">client</option>
+              </select>
+            </label>
+            <label>Subject ID <input id="eval-subject-id" placeholder="usr_..."></label>
+            <label>Action <input id="eval-action" placeholder="tickets:read"></label>
+            <label>Resource <input id="eval-resource" placeholder="ticket:1"></label>
+          </div>
+          <label>Resource Attributes (JSON) <textarea id="eval-resource-attrs" class="code-input">{}</textarea></label>
+          <label>Request Context (JSON) <textarea id="eval-context" class="code-input">{}</textarea></label>
+          <button id="btn-evaluate" class="primary sm">Evaluate</button>
+          <div id="eval-result" style="margin-top:14px;"></div>
+        </div>
+      </div>
+
+      <!-- Drawer Pane 4: Audit Log -->
+      <div id="dtab-audit" class="drawer-pane">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+          <div class="row">
+            <select id="audit-filter-category" style="width:auto;">
+              <option value="">All Categories</option>
+              <option value="authn">authn</option>
+              <option value="authz">authz</option>
+              <option value="admin">admin</option>
+              <option value="sim">sim</option>
+            </select>
+            <select id="audit-filter-outcome" style="width:auto;">
+              <option value="">All Outcomes</option>
+              <option value="allow">allow</option>
+              <option value="deny">deny</option>
+              <option value="success">success</option>
+              <option value="failure">failure</option>
+            </select>
+          </div>
+          <button id="btn-refresh-audit" class="sm">Refresh</button>
+        </div>
+        <div id="audit-table"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Unified CRUD & Compose Modal -->
+  <dialog id="crud-modal" class="modal">
+    <form id="crud-form" method="dialog">
+      <div class="modal-header">
+        <h2 id="crud-modal-title" style="margin:0;font-size:16px;">Edit</h2>
+        <button type="button" id="crud-modal-close" class="sm ghost" aria-label="Close">✕</button>
+      </div>
+      <div id="crud-modal-error" class="banner deny" style="display:none;margin-top:0;"></div>
+      <div id="crud-modal-fields"></div>
+      <div class="modal-footer">
+        <button type="button" id="crud-modal-cancel">Cancel</button>
+        <button type="submit" id="crud-modal-submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+  <script>
+    window.__IAMSIM_SIM_MODE__ = {{.SimMode}};
+    window.__IAMSIM_RELAY_URL__ = {{.RelayURL}};
+  </script>
+  <script src="/ui/static/app.js"></script>
+</body>
+</html>

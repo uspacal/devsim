@@ -1,0 +1,13 @@
+# Binaries
+/iamsim
+/iamsim.exe
+/bin/
+*.exe
+*.test
+*.out
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

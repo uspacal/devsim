@@ -1,0 +1,210 @@
+name: Default SaaS Workspace
+description: Single-org starter scenario with admin, developer, viewer, and contractor personas plus a web app and M2M service account.
+
+tenants:
+  - id: acme
+    name: Acme Corporation
+    slug: acme
+    status: active
+    attributes:
+      plan: enterprise
+      region: eu-central
+
+    roles:
+      - id: admin
+        name: Tenant Admin
+        description: Full administrative access within the tenant
+        permissions:
+          - "*"
+      - id: developer
+        name: Developer
+        description: Manage projects, deployments, and read billing
+        permissions:
+          - "projects:*"
+          - "deployments:*"
+          - "invoices:read"
+      - id: viewer
+        name: Read-Only Viewer
+        description: Read-only access to projects and reports
+        permissions:
+          - "projects:read"
+          - "reports:read"
+      - id: billing_bot
+        name: Billing Service Role
+        description: Machine-to-machine invoice reconciliation
+        permissions:
+          - "invoices:read"
+          - "invoices:write"
+
+    groups:
+      - id: engineering
+        name: Engineering
+        description: Core engineering team
+        roles:
+          - developer
+        attributes:
+          cost_center: eng-01
+      - id: finance
+        name: Finance
+        description: Finance and audit staff
+        roles:
+          - viewer
+        attributes:
+          cost_center: fin-01
+
+    users:
+      - id: usr_alice
+        email: alice@acme.test
+        display_name: Alice Admin
+        password: dev-password
+        roles:
+          - admin
+        groups:
+          - engineering
+        attributes:
+          department: security
+          clearance: high
+          mfa_verified: true
+
+      - id: usr_bob
+        email: bob@acme.test
+        display_name: Bob Builder
+        password: dev-password
+        roles: []
+        groups:
+          - engineering
+        attributes:
+          department: engineering
+          clearance: standard
+          mfa_verified: true
+
+      - id: usr_carol
+        email: carol@acme.test
+        display_name: Carol Viewer
+        password: dev-password
+        roles:
+          - viewer
+        groups:
+          - finance
+        attributes:
+          department: finance
+          clearance: standard
+          mfa_verified: false
+
+      - id: usr_dave
+        email: dave@acme.test
+        display_name: Dave Contractor
+        password: dev-password
+        roles:
+          - developer
+        groups: []
+        attributes:
+          department: external
+          contractor: true
+          clearance: low
+          mfa_verified: false
+
+    policies:
+      - id: pol_deny_contractors_prod
+        name: Deny Contractors in Production
+        description: Explicitly blocks external contractors from production deployments even if they hold the developer role.
+        effect: deny
+        principals:
+          - "*"
+        actions:
+          - "deployments:*"
+        resources:
+          - "env:prod/*"
+        conditions:
+          - attribute: subject.contractor
+            operator: eq
+            value: true
+
+      - id: pol_allow_owner_documents
+        name: Allow Resource Owners
+        description: Users may read and update documents they own.
+        effect: allow
+        principals:
+          - "*"
+        actions:
+          - "documents:read"
+          - "documents:write"
+        resources:
+          - "document:*"
+        conditions:
+          - attribute: resource.owner_id
+            operator: eq
+            value: "${subject.id}"
+
+      - id: pol_require_mfa_secrets
+        name: Require MFA for Secret Exports
+        description: Deny exporting secrets unless the request context indicates MFA.
+        effect: deny
+        principals:
+          - "*"
+        actions:
+          - "secrets:export"
+        resources:
+          - "*"
+        conditions:
+          - attribute: context.mfa
+            operator: neq
+            value: true
+
+clients:
+  - id: demo-spa
+    name: Local Demo Web App (PKCE)
+    type: public
+    redirect_uris:
+      - http://localhost:8080/ui/callback
+      - http://127.0.0.1:8080/ui/callback
+      - http://localhost:3000/callback
+      - http://localhost:5173/callback
+    grant_types:
+      - authorization_code
+      - refresh_token
+    allowed_scopes:
+      - openid
+      - profile
+      - email
+      - offline_access
+      - api:read
+      - api:write
+    access_token_ttl_seconds: 900
+    refresh_token_ttl_seconds: 86400
+
+  - id: backend-app
+    name: Confidential Backend Web App
+    type: confidential
+    secret: dev-backend-secret
+    redirect_uris:
+      - http://localhost:8080/ui/callback
+      - http://localhost:4000/auth/callback
+    grant_types:
+      - authorization_code
+      - refresh_token
+    allowed_scopes:
+      - openid
+      - profile
+      - email
+      - offline_access
+      - api:read
+      - api:write
+    access_token_ttl_seconds: 900
+    refresh_token_ttl_seconds: 86400
+
+  - id: svc-billing
+    tenant_id: acme
+    name: Billing Reconciliation Service Account
+    type: service_account
+    secret: dev-billing-secret
+    grant_types:
+      - client_credentials
+    allowed_scopes:
+      - invoices:read
+      - invoices:write
+    roles:
+      - billing_bot
+    attributes:
+      service_tier: internal
+    access_token_ttl_seconds: 600

@@ -1,0 +1,120 @@
+name: Multi-Tenant B2B SaaS
+description: Two isolated customer tenants (Acme Enterprise and Globex Starter) for testing cross-tenant isolation, plan gating, and tenant-scoped tokens.
+
+tenants:
+  - id: acme
+    name: Acme Enterprise
+    slug: acme
+    status: active
+    attributes:
+      plan: enterprise
+      region: us-east
+    roles:
+      - id: org_owner
+        name: Organization Owner
+        permissions: ["*"]
+      - id: member
+        name: Standard Member
+        permissions: ["workspace:read", "workspace:write"]
+    groups:
+      - id: platform
+        name: Platform Team
+        roles: [member]
+    users:
+      - id: usr_acme_owner
+        email: owner@acme.test
+        display_name: Acme Owner
+        password: dev-password
+        roles: [org_owner]
+        attributes:
+          clearance: high
+      - id: usr_acme_member
+        email: member@acme.test
+        display_name: Acme Member
+        password: dev-password
+        groups: [platform]
+        attributes:
+          clearance: standard
+    policies:
+      - id: pol_enterprise_audit_export
+        name: Enterprise Audit Export
+        effect: allow
+        principals: ["role:member"]
+        actions: ["audit:export"]
+        resources: ["*"]
+        conditions:
+          - attribute: tenant.plan
+            operator: eq
+            value: enterprise
+
+  - id: globex
+    name: Globex Starter
+    slug: globex
+    status: active
+    attributes:
+      plan: starter
+      region: eu-west
+    roles:
+      - id: org_owner
+        name: Organization Owner
+        permissions: ["workspace:*", "billing:read"]
+      - id: member
+        name: Standard Member
+        permissions: ["workspace:read"]
+    users:
+      - id: usr_globex_owner
+        email: owner@globex.test
+        display_name: Globex Owner
+        password: dev-password
+        roles: [org_owner]
+        attributes:
+          clearance: standard
+      - id: usr_globex_member
+        email: member@globex.test
+        display_name: Globex Member
+        password: dev-password
+        roles: [member]
+        attributes:
+          clearance: low
+    policies:
+      - id: pol_starter_deny_audit_export
+        name: Starter Plan Cannot Export Audit Logs
+        effect: deny
+        principals: ["*"]
+        actions: ["audit:export"]
+        resources: ["*"]
+        conditions:
+          - attribute: tenant.plan
+            operator: neq
+            value: enterprise
+
+clients:
+  - id: saas-portal
+    name: Multi-Tenant SaaS Portal
+    type: public
+    redirect_uris:
+      - http://localhost:8080/ui/callback
+      - http://localhost:3000/callback
+    grant_types:
+      - authorization_code
+      - refresh_token
+    allowed_scopes:
+      - openid
+      - profile
+      - email
+      - offline_access
+    access_token_ttl_seconds: 900
+    refresh_token_ttl_seconds: 86400
+
+  - id: svc-globex-sync
+    tenant_id: globex
+    name: Globex Sync Worker
+    type: service_account
+    secret: globex-sync-secret
+    grant_types:
+      - client_credentials
+    allowed_scopes:
+      - workspace:read
+    roles:
+      - member
+    access_token_ttl_seconds: 600

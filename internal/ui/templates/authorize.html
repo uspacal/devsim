@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in — IAM_sim</title>
+  <link rel="stylesheet" href="/ui/static/app.css">
+</head>
+<body>
+  <div class="auth-shell">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px;">
+        <span class="brand-mark"><span class="brand-dot"></span>IAM_sim</span>
+        <a href="/ui" class="muted small">Simulator Console</a>
+      </div>
+
+      <h1 style="margin:0 0 4px;font-size:19px;">Sign in to {{.Client.Name}}</h1>
+      <p class="muted" style="margin:0 0 14px;">Choose an employee account to continue.</p>
+
+      {{if .Error}}
+      <div class="banner deny">
+        <strong>Sign-in failed:</strong> {{.Error}}
+      </div>
+      {{end}}
+
+      {{if .SimMode}}
+      <div class="persona-pick-list">
+        {{range .Personas}}
+        <form method="POST" action="/oauth/authorize" style="margin:0;">
+          <input type="hidden" name="mode" value="persona">
+          <input type="hidden" name="client_id" value="{{$.ClientID}}">
+          <input type="hidden" name="redirect_uri" value="{{$.RedirectURI}}">
+          <input type="hidden" name="response_type" value="{{$.ResponseType}}">
+          <input type="hidden" name="scope" value="{{$.Scope}}">
+          <input type="hidden" name="state" value="{{$.State}}">
+          <input type="hidden" name="nonce" value="{{$.Nonce}}">
+          <input type="hidden" name="code_challenge" value="{{$.CodeChallenge}}">
+          <input type="hidden" name="code_challenge_method" value="{{$.CodeChallengeMethod}}">
+          <input type="hidden" name="tenant_id" value="{{.TenantID}}">
+          <input type="hidden" name="user_id" value="{{.ID}}">
+
+          <button type="submit" class="persona-pick-btn">
+            <span class="row" style="gap:10px;flex-wrap:nowrap;">
+              <span class="avatar">{{if .DisplayName}}{{printf "%.1s" .DisplayName}}{{else}}U{{end}}</span>
+              <span>
+                <strong style="display:block;font-size:14px;color:var(--text);">{{.DisplayName}}</strong>
+                <span class="muted small">{{if .PreferredUsername}}@{{.PreferredUsername}} · {{end}}{{.Email}}</span>
+              </span>
+            </span>
+            <span style="color:var(--accent);font-weight:600;font-size:13px;">Sign in →</span>
+          </button>
+        </form>
+        {{end}}
+      </div>
+      {{end}}
+
+      <details class="subtle" {{if not .SimMode}}open{{end}}>
+        <summary>Sign in with email &amp; password</summary>
+        <form method="POST" action="/oauth/authorize" style="margin-top:8px;">
+          <input type="hidden" name="mode" value="password">
+          <input type="hidden" name="client_id" value="{{.ClientID}}">
+          <input type="hidden" name="redirect_uri" value="{{.RedirectURI}}">
+          <input type="hidden" name="response_type" value="{{.ResponseType}}">
+          <input type="hidden" name="scope" value="{{.Scope}}">
+          <input type="hidden" name="state" value="{{.State}}">
+          <input type="hidden" name="nonce" value="{{.Nonce}}">
+          <input type="hidden" name="code_challenge" value="{{.CodeChallenge}}">
+          <input type="hidden" name="code_challenge_method" value="{{.CodeChallengeMethod}}">
+
+          <label>Workspace
+            <select name="tenant_id" required>
+              {{range .Tenants}}
+              <option value="{{.ID}}" {{if eq .ID $.TenantHint}}selected{{end}}>{{.Name}}</option>
+              {{end}}
+            </select>
+          </label>
+          <label>Email
+            <input type="email" name="email" placeholder="john.smith@td.de" required>
+          </label>
+          <label>Password
+            <input type="password" name="password" placeholder="Password" required>
+          </label>
+          <button type="submit" class="primary" style="width:100%;">Sign In</button>
+        </form>
+      </details>
+
+      <div class="muted small" style="margin-top:14px;text-align:center;">
+        Client <code class="mono">{{.Client.ID}}</code> · Scopes <code class="mono">{{.Scope}}</code>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

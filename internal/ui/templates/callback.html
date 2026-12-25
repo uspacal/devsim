@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OAuth Callback — IAM_sim</title>
+  <link rel="stylesheet" href="/ui/static/app.css">
+</head>
+<body>
+  <div class="auth-shell">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+        <span class="brand-mark"><span class="brand-dot"></span>IAM_sim</span>
+        <span class="badge">OIDC Callback</span>
+      </div>
+      <h1 style="margin:0 0 6px;font-size:18px;">Authorization Code Exchange</h1>
+      <p id="cb-status" class="muted">Exchanging authorization code with PKCE verifier…</p>
+      <div id="cb-result"></div>
+      <div class="row" style="margin-top:16px;">
+        <a href="/ui#inspector" class="btn primary">Open in Token Inspector</a>
+        <a href="/ui" class="btn">Back to Console</a>
+      </div>
+    </div>
+  </div>
+  <script>
+    (async function() {
+      const qs = new URLSearchParams(window.location.search);
+      const code = qs.get('code');
+      const state = qs.get('state');
+      const err = qs.get('error');
+      const statusEl = document.getElementById('cb-status');
+      const resEl = document.getElementById('cb-result');
+
+      if (err) {
+        statusEl.textContent = 'Authorization failed: ' + err + ' ' + (qs.get('error_description') || '');
+        return;
+      }
+      const expectedState = sessionStorage.getItem('iamsim_pkce_state');
+      const verifier = sessionStorage.getItem('iamsim_pkce_verifier');
+      const clientId = sessionStorage.getItem('iamsim_pkce_client') || 'ticketsys-web';
+      const redirectUri = window.location.origin + '/ui/callback';
+
+      if (!code) {
+        statusEl.textContent = 'No authorization code found in URL.';
+        return;
+      }
+      if (expectedState && state !== expectedState) {
+        statusEl.textContent = 'State mismatch — possible stale login tab.';
+        return;
+      }
+
+      const body = new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: clientId,
+        code: code,
+        redirect_uri: redirectUri,
+        code_verifier: verifier || ''
+      });
+
+      const resp = await fetch('/oauth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString()
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        statusEl.textContent = 'Token exchange failed (' + resp.status + ')';
+        resEl.innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+        return;
+      }
+
+      statusEl.textContent = 'Signed in! Tokens saved for the Developer Inspector.';
+      sessionStorage.setItem('iamsim_last_tokens', JSON.stringify(data));
+      resEl.innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+    })();
+  </script>
+</body>
+</html>
